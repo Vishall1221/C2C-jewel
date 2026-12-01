@@ -58,6 +58,7 @@ Log in once (Google Cloud SDK: `brew install --cask google-cloud-sdk`):
 
 ```sh
 gcloud auth application-default login
+gcloud services enable aiplatform.googleapis.com --project your-project-id
 ```
 
 Run:
@@ -71,8 +72,36 @@ Result: `output/<video>-<id>/out/jewellery-default/jewellery.json` (+ embeddings
 pictures, see [Output files](#5-output-files)). Running the same command again is free: every
 finished stage and every Gemini answer is cached.
 
-Windows / Linux: `pip install -r requirements.txt`, then `pip install --no-deps rtmlib==0.0.16`
-(no-deps: its OpenCV dependency clashes with `opencv-python`), then `python -m c2c setup`.
+### Manual setup (Mac without setup_mac.sh, or Windows / Linux)
+
+1. Python 3.12 (Mac: macOS 14+), own virtual environment, packages:
+   ```sh
+   python3.12 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+2. The pose runner is **not** in requirements.txt; install it without dependencies (its own
+   dependency `opencv-contrib-python` would clash with `opencv-python`):
+   ```sh
+   pip install --no-deps rtmlib==0.0.16
+   ```
+3. Models: either let step 4 download them, or paste a ready `models/` folder into the repo root
+   (the 8 items listed below).
+4. Check (and download anything missing):
+   ```sh
+   python -m c2c setup
+   ```
+   Expected: eight `[OK]` lines, then `Device: mps` on a Mac (`cuda` / `cpu` elsewhere) and
+   `Gemini: gemini-3.1-flash-lite via Vertex AI (project …, location global)`.
+5. `config.toml` → `[gemini] GCP_PROJECT = "your-project-id"` (keep `GCP_LOCATION = "global"`).
+6. Google Cloud, once per machine (Vertex refuses requests without it):
+   ```sh
+   gcloud auth application-default login
+   gcloud services enable aiplatform.googleapis.com --project your-project-id
+   ```
+7. Run:
+   ```sh
+   python -m c2c jewellery --video "/path/to/video.mp4"
+   ```
 
 Models can also be copied by hand into `models/` (they are the same files on every OS):
 `yolo11s.pt`, `face_detection_yunet_2023mar.onnx`, `face_recognition_sface_2021dec.onnx`,
