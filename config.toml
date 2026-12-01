@@ -1,0 +1,56 @@
+# C2C — the ONE settings file (Windows, Mac M1/M2/M3/M4, Linux).
+# Each setting has the same name as its environment variable; the [sections] only group them.
+# Order of precedence: defaults < .env (old, optional) < this file < real environment variables.
+# Never put GEMINI_API_KEY here. On Vertex AI no key is needed at all.
+
+[gemini]
+# Vertex AI (Google Cloud): fill GCP_PROJECT and Vertex is used automatically.
+# Log in once on the machine:  gcloud auth application-default login
+GCP_PROJECT = ""                 # your Google Cloud project id, e.g. "my-project-123"
+GCP_LOCATION = "global"          # "global" lets Google route to free capacity (fewer 503 errors)
+# GEMINI_BACKEND = "vertex"      # optional: "vertex" | "api_key" (default: vertex when GCP_PROJECT is set)
+GEMINI_MODEL = "gemini-3.1-flash-lite"   # company rule: the only allowed model
+GEMINI_CONCURRENCY = 8           # requests in flight (1-8)
+GEMINI_RPM = 12                  # requests per minute (raise on Vertex if your quota allows)
+GEMINI_RPD = 450                 # requests per day guard
+
+[device]
+DEVICE = "auto"                  # auto = cuda (NVIDIA) -> mps (Apple silicon GPU) -> cpu
+EXECUTION = "parallel"           # parallel | serial
+
+[models]
+# All weights live in models/ and are downloaded once by:  python -m c2c setup
+PERSON_DETECTOR = "yolo11s"      # yolo11n | yolo11s | yolo11m | rfdetr-small
+POSE_MODEL = "rtmw-x"            # rtmw-x (whole body + fingers; NON-COMMERCIAL training data) | rtmpose-m | off
+VERIFIER = "owlv2-base"          # open-vocabulary jewellery check | off
+OBJECT_DETECTOR = "yolo11m"      # only for the full pipeline's car / bike / phone pass
+
+[video]
+SAMPLE_FPS = 1                   # frames per second kept for analysis
+
+[pipeline]
+MAX_CAST = 3                     # full outfit pipeline: main characters described (1-3)
+FACE_TAU = 0.45                  # face clustering: lower = stricter (more, smaller clusters)
+JEWELLERY = true                 # full pipeline: jewellery column in outfits.csv
+OBJECTS = true                   # full pipeline: car / motorcycle / bicycle / handbag / phone
+# GROUP_PARAMS = { join = 0.62 } # outfit grouping overrides (see grouping.GroupParams)
+
+[jewellery]
+# `python -m c2c jewellery` — every recurring character, precision first.
+JEWELLERY_MIN_SCREEN_S = 5.0     # characters on screen at least this long (short videos: 5 % of length)
+JEWELLERY_MAX_REQUESTS = 120     # cap on NEW Gemini requests per run (cached answers are free)
+JEWELLERY_MIN_FACE_PX = 60       # views with a smaller face are never used (too small to show jewellery)
+JEWELLERY_VIEWS = 8              # best views per look
+# what is sent to Gemini (one request per look)
+JEWELLERY_IMAGES = "diet"        # diet (default) | crops+context | crops | context | gated
+JEWELLERY_DIET_MIN_QUALITY = 0.3 # diet: crops below this quality are not sent
+JEWELLERY_PROMPT = "v1"          # v1 | v2 (stricter "what is NOT jewellery" prompt)
+JEWELLERY_CONTEXT_RES = "medium" # whole-frame image resolution: medium | low
+JEWELLERY_THINKING = "high"      # Gemini thinking: high | low
+JEWELLERY_EAR_RES = "high"       # ear / nose crops: high | ultra
+JEWELLERY_RECHECK = false        # second look for borderline pieces (extra requests)
+# what is kept (no requests: re-scored from saved answers by `evaluate --jewellery --sweep`)
+JEWELLERY_KEEP = "v2"            # v2: 2 different shots, or 1 verifier hit at the right body point
+JEWELLERY_VERIFY_TAU = 0.20      # OWLv2 score a hit needs (and it must beat the decoy words)
+JEWELLERY_GARMENT_MAX = 0.6      # hand / ear hits lying mostly on clothing are not evidence
+JEWELLERY_MIN_PIECE_QUALITY = 0.3  # pieces whose best picture is blurry / tiny are not reported

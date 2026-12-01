@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "c2c-v2"
+version = "2.0.0"
+description = "Content-to-Commerce V2 — automatic top-3 cast outfit metadata"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "ai-edge-litert==2.3.0; platform_machine != 'x86_64' or sys_platform != 'darwin'",
+    "av>=16,<20",
+    "filelock>=3.18,<4",
+    "google-genai==3.4.0",
+    "numpy>=2.0.2,<3",
+    "opencv-python>=4.11,<5",
+    "pillow>=10",
+    "pydantic>=2.11,<3",
+    "python-dotenv>=1.2,<2",
+    "rfdetr==1.12.1",
+    "ultralytics>=8.3",
+    "scenedetect==0.7.3",
+    "supervision>=0.31,<0.32",
+    "trackers==2.7.0",
+    "transformers>=5.23,<6",
+    "onnxruntime>=1.20",        # pose (rtmlib itself: pip install --no-deps rtmlib==0.0.16)
+    "open_clip_torch>=2.24",    # jewellery piece embeddings
+    "huggingface_hub>=0.24",
+    "tomli>=2; python_version < '3.11'",
+    "torch>=2.3",
+    "torchvision>=0.18",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "psutil>=5.9",
+]
+
+[project.scripts]
+c2c = "c2c.main:main"
+
+[tool.setuptools.packages.find]
+include = ["c2c*"]
+
+[tool.setuptools.package-data]
+c2c = ["web/*.html"]

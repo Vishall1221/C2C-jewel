@@ -1,0 +1,31 @@
+# Core dependencies for C2C V2 (Windows / Linux / macOS Apple silicon)
+# macOS: use setup_mac.sh (Python 3.12, macOS 14+). Settings: config.toml
+# Install with:  pip install -r requirements.txt
+# Or use uv:     uv sync
+
+ai-edge-litert==2.3.0
+av>=16,<20
+filelock>=3.18,<4
+google-genai==3.4.0
+numpy>=2.0.2,<3
+opencv-python>=4.11,<5
+pillow>=10
+pydantic>=2.11,<3
+python-dotenv>=1.2,<2
+rfdetr==1.12.1        # only for PERSON_DETECTOR=rfdetr-small (optional; safe to skip)
+ultralytics>=8.3       # default person detector (YOLO11) + object pass (yolo11m)
+onnxruntime>=1.20      # pose model (RTMW / RTMPose)
+# rtmlib==0.0.16  -> install SEPARATELY: pip install --no-deps rtmlib==0.0.16
+#                    (its dependency opencv-contrib-python clashes with opencv-python)
+open_clip_torch>=2.24  # jewellery piece embeddings (Marqo-FashionSigLIP)
+huggingface_hub>=0.24  # model downloads (OWLv2, DINOv2, FashionSigLIP)
+scenedetect==0.7.3
+supervision>=0.31,<0.32
+trackers==2.7.0
+transformers>=5.23,<6
+torch>=2.3
+torchvision>=0.18
+# web UI + process/thread tooling
+fastapi>=0.115
+uvicorn>=0.30
+psutil>=5.9

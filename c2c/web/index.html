@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>C2C · outfit extraction</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --line: #e3e6ea; --text: #1d2125; --muted: #6b7280;
+    --accent: #1f4fd1; --accent-weak: #e8eefc; --ok: #177245; --warn: #a15c00; --bad: #b42318;
+    --radius: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15171a; --panel: #1d2024; --line: #2e3238; --text: #e7e9ec; --muted: #9aa1ab;
+            --accent: #7aa2ff; --accent-weak: #22304f; --ok: #5cc98d; --warn: #e3a14a; --bad: #ff7b6e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); }
+  header div, main { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  header div { display: flex; align-items: center; gap: 12px; height: 52px; }
+  header h1 { font-size: 16px; margin: 0; } header span { color: var(--muted); }
+  main { padding-top: 20px; padding-bottom: 40px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+            padding: 16px 18px; margin-bottom: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+       margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  h3 { font-size: 14px; margin: 18px 0 8px; }
+  h3:first-child { margin-top: 0; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .spacer { flex: 1; }
+  select, button, .filebtn { font: inherit; height: 34px; border-radius: 6px; border: 1px solid var(--line);
+            background: var(--panel); color: var(--text); padding: 0 12px; }
+  select { min-width: 280px; }
+  button, .filebtn { cursor: pointer; }
+  button:hover, .filebtn:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .filebtn { display: inline-flex; align-items: center; } .filebtn input { display: none; }
+  label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .pill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--line);
+          color: var(--muted); text-transform: none; letter-spacing: 0; }
+  .pill.running { background: var(--accent-weak); color: var(--accent); }
+  .pill.done { color: var(--ok); } .pill.error, .pill.failed { color: var(--bad); } .pill.interrupted { color: var(--warn); }
+  #err { color: var(--bad); white-space: pre-wrap; margin-top: 8px; } #err:empty { display: none; }
+
+  /* progress */
+  .stages { display: grid; grid-template-columns: 150px 80px 1fr 76px; gap: 10px 14px; align-items: center; }
+  .stages .name { font-weight: 600; } .stages .time { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .stages .st { font-size: 12px; color: var(--muted); }
+  .stages .st.running { color: var(--accent); } .stages .st.done, .stages .st.cached { color: var(--ok); }
+  .stages .st.failed { color: var(--bad); }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .msg { margin-top: 3px; font-size: 12px; color: var(--muted);
+         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msg:empty { display: none; }
+  details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  pre { font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+        padding: 10px; overflow: auto; margin: 8px 0 0; }
+
+  /* cast */
+  .cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .person { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+  .person img { width: 64px; height: 64px; border-radius: 6px; object-fit: cover; background: var(--line); flex: none; }
+  .person b { display: block; }
+  label.person { cursor: pointer; } label.person input { margin: 0; }
+
+  /* outfits */
+  .outfit { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .outfit:first-of-type { border-top: 0; }
+  .outfit img { width: 100%; aspect-ratio: 12 / 5; object-fit: cover; border-radius: 6px; background: var(--line); display: block; }
+  .outfit .meta { display: flex; gap: 12px; align-items: baseline; margin-bottom: 4px; }
+  .outfit .ts { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tag { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--muted); }
+  .bad { color: var(--bad); }
+  .empty { color: var(--muted); padding: 8px 0; }
+  a { color: var(--accent); }
+  #dl { text-transform: none; letter-spacing: 0; font-weight: 400; gap: 14px; }
+  @media (max-width: 720px) {
+    .outfit { grid-template-columns: 1fr; }
+    .stages { grid-template-columns: 110px 70px 1fr 56px; }
+    select { min-width: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header><div><h1>C2C</h1><span>video → cast → outfits → JSON / CSV</span></div></header>
+<main>
+
+<section>
+  <h2>Video</h2>
+  <div class="row">
+    <select id="video"></select>
+    <button id="run" class="primary">Run</button>
+    <label class="check"><input type="checkbox" id="local"> Skip Gemini</label>
+    <span class="spacer"></span>
+    <label class="filebtn">Upload video…<input type="file" id="file" accept=".mp4,.mkv,.mov,.avi,.webm"></label>
+  </div>
+  <div id="up" class="muted small"></div>
+  <div id="err"></div>
+</section>
+
+<section>
+  <h2>Progress <span id="state" class="pill">–</span><span class="spacer"></span><span id="total" class="muted small"></span></h2>
+  <div class="stages" id="stages"></div>
+  <details><summary>Run details</summary><pre id="details">No run yet.</pre></details>
+</section>
+
+<section>
+  <h2>Cast <span class="muted small" style="text-transform:none;letter-spacing:0;font-weight:400">top people by screen time</span></h2>
+  <div id="cast" class="cast"><div class="empty">Appears after the scan.</div></div>
+  <details id="fix"><summary>Wrong people? Choose the cast yourself</summary>
+    <div id="cands" class="cast" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:10px"><button id="recast">Re-run with selected people</button>
+      <span class="muted small">Pick 1–3. Only the outfit and Gemini steps run again.</span></div>
+  </details>
+</section>
+
+<section>
+  <h2>Outfits <span id="count" class="muted small" style="text-transform:none;letter-spacing:0;font-weight:400"></span>
+    <span class="spacer"></span><span id="dl" class="row"></span></h2>
+  <div id="outfits"><div class="empty">Appears when the run finishes.</div></div>
+</section>
+
+</main>
+<script>
+const STAGES = [["scan", "Scan video"], ["cast", "Pick cast"], ["wardrobe", "Group outfits"],
+                ["accessories", "Jewellery crops"], ["objects", "Objects"],
+                ["gemini", "Describe"], ["export", "Export"]];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+const fmt = s => s == null ? "" : s < 60 ? `${s.toFixed(0)} s` : `${Math.floor(s / 60)} m ${String(Math.round(s % 60)).padStart(2, "0")} s`;
+let key = null, es = null, clock = null;
+const live = {};   // stage -> {status, started, ended, wall}
+
+$("#stages").innerHTML = STAGES.map(([id, name]) =>
+  `<div class="name">${name}</div><div class="st" id="st-${id}">waiting</div>
+   <div><div class="bar"><i id="bar-${id}"></i></div><div class="msg" id="m-${id}"></div></div>
+   <div class="time" id="t-${id}"></div>`).join("");
+
+const api = (p, o) => fetch(p, o).then(async r => {
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText); return r.json(); });
+const fileUrl = p => `/files/${key}/${p.split("/").map(encodeURIComponent).join("/")}`;
+
+function setState(s) { const el = $("#state"); el.textContent = s; el.className = "pill " + s; }
+
+function finish(id, ts) {
+  const L = live[id]; if (!L || L.status !== "running") return;
+  L.status = "done"; L.ended = ts;
+  $("#st-" + id).textContent = "done"; $("#st-" + id).className = "st done";
+  $("#bar-" + id).style.width = "100%";
+}
+
+function setStage(e) {
+  const id = e.stage; if (!$("#st-" + id)) return;
+  const order = STAGES.map(s => s[0]);
+  for (const prev of order.slice(0, order.indexOf(id))) finish(prev, e.started_ts ?? e.ts);   // single-event stages (cast, export)
+  const label = ({started: "running", running: "running", done: "done", skipped: "cached", failed: "failed"})[e.status] || e.status;
+  const L = live[id] = live[id] || {};
+  if (e.status === "started" || L.started == null) L.started = e.started_ts ?? e.ts;
+  L.status = label; L.ended = label === "running" ? null : e.ts;
+  const st = $("#st-" + id); st.textContent = label; st.className = "st " + label;
+  const bar = $("#bar-" + id);
+  if (e.total) bar.style.width = `${Math.min(100, 100 * e.done / e.total)}%`;
+  if (label === "done" || label === "cached") bar.style.width = "100%";
+  if (e.message && !["started", "done"].includes(e.message)) $("#m-" + id).textContent = e.message;
+  tick();
+}
+
+function tick() {
+  let total = 0;
+  for (const [id] of STAGES) {
+    const L = live[id]; if (!L || L.started == null) continue;
+    const secs = L.wall ?? ((L.ended ?? Date.now() / 1000) - L.started);
+    if (L.status !== "cached") total += secs;
+    $("#t-" + id).textContent = L.status === "cached" ? "–" : fmt(secs);
+  }
+  $("#total").textContent = total ? `total ${fmt(total)}` : "";
+}
+
+function resetStages() {
+  for (const [id] of STAGES) {
+    delete live[id];
+    $("#st-" + id).textContent = "waiting"; $("#st-" + id).className = "st";
+    $("#bar-" + id).style.width = "0"; $("#m-" + id).textContent = ""; $("#t-" + id).textContent = "";
+  }
+  $("#err").textContent = ""; $("#total").textContent = "";
+}
+
+function showTimings(t) {
+  if (!t || !Object.keys(t).length) { $("#details").textContent = "No timings yet."; return; }
+  for (const [id] of STAGES) if (t[id] && live[id] && live[id].status !== "running") { live[id].wall = t[id].wall_s; }
+  const lines = [];
+  if (t._run) for (const [k, v] of Object.entries(t._run)) lines.push(`${k}: ${v}`);
+  for (const [stage, v] of Object.entries(t)) {
+    if (stage.startsWith("_")) continue;
+    lines.push(`\n${stage}: ${v.wall_s} s wall, ${v.cpu_s} s cpu, ${v.peak_rss_mb} MB peak`);
+    for (const [c, n] of Object.entries(v.counters || {})) lines.push(`  ${c}: ${n}`);
+  }
+  $("#details").textContent = lines.join("\n").trim();
+  tick();
+}
+
+async function loadVideos(select) {
+  const vids = await api("/api/videos");
+  $("#video").innerHTML = vids.length
+    ? vids.map(v => `<option value="${esc(v.name)}" data-key="${v.key}">${esc(v.name)} · ${v.size_mb} MB · ${v.state}</option>`).join("")
+    : `<option value="">No videos in video/ — upload one</option>`;
+  $("#run").disabled = !vids.length;
+  if (select) $("#video").value = select;
+  if (vids.length) await attach();
+}
+
+async function attach() {
+  const opt = $("#video").selectedOptions[0]; if (!opt || !opt.dataset.key) return;
+  key = opt.dataset.key; if (es) es.close();
+  resetStages();
+  $("#outfits").innerHTML = `<div class="empty">Appears when the run finishes.</div>`;
+  $("#cast").innerHTML = `<div class="empty">Appears after the scan.</div>`;
+  $("#dl").innerHTML = ""; $("#count").textContent = ""; $("#details").textContent = "No run yet.";
+  let s;
+  try { s = await api(`/api/runs/${key}`); }
+  catch (_) { setState("new"); $("#run").textContent = "Run"; return; }
+  setState(s.state);
+  $("#run").textContent = {interrupted: "Resume", error: "Resume", done: "Run again", running: "Running…"}[s.state] || "Run";
+  $("#run").disabled = s.state === "running";
+  Object.values(s.stages).sort((a, b) => a.ts - b.ts).forEach(setStage);
+  if (s.state !== "running") for (const [id] of STAGES) finish(id, live[id] && (s.stages[id] || {}).ts);
+  showTimings(s.timings);
+  await showResult();
+  if (s.state === "running") listen();
+}
+
+function listen() {
+  if (es) es.close();
+  clearInterval(clock); clock = setInterval(tick, 1000);
+  $("#run").disabled = true; $("#run").textContent = "Running…"; setState("running");
+  es = new EventSource(`/api/runs/${key}/events`);
+  es.onmessage = m => {
+    const e = JSON.parse(m.data); setStage(e);
+    if (e.stage === "pipeline" && e.status === "error") $("#err").textContent = e.message;
+    if (["cast", "wardrobe", "accessories", "objects", "gemini", "export"].includes(e.stage) && e.status !== "running") showResult();
+  };
+  es.addEventListener("end", async () => {
+    es.close(); clearInterval(clock);
+    for (const [id] of STAGES) finish(id, Date.now() / 1000);
+    const v = $("#video").value; await loadVideos(v);
+  });
+}
+
+function garmentTags(o) {
+  return (o.garments || []).map(g => {
+    const bits = [g.type, (g.colors || []).join("/"), g.pattern, g.fabric].filter(Boolean);
+    return `<span class="tag">${esc(bits.join(" · "))}</span>`;
+  }).join("");
+}
+
+function jewelleryLine(o) {
+  const j = o.jewellery; if (!j) return "";
+  if (j.status !== "ok") return `<div class="muted small">Jewellery: ${esc(j.status)}</div>`;
+  if (!j.items.length) return `<div class="muted small">Jewellery: none clearly visible</div>`;
+  return `<div class="small"><b>Jewellery:</b> ${esc(o.jewellery_text)}</div>`;
+}
+
+function personExtras(r, ch) {
+  const per = (r.persistent_jewellery || {})[ch] || [];
+  const objs = (r.objects || []).filter(x => String(x.character_id) === String(ch) && x.status === "ok");
+  let h = "";
+  if (per.length) h += `<div class="small" style="margin:6px 0"><b>Worn across outfits:</b> ${per.map(p => esc(p.description)).join("; ")}</div>`;
+  if (objs.length) h += `<div class="small" style="margin:6px 0"><b>Objects:</b> ` + objs.map(x =>
+      `${esc([x.colour, x.make, x.model].filter(Boolean).join(" ") || x.object)} <span class="muted">(${esc(x.object)}, ${esc(x.interaction)}, ${esc(x.timestamp)})</span>`).join("; ") + `</div>`;
+  return h;
+}
+
+async function showResult() {
+  let r; try { r = await api(`/api/runs/${key}/result`); } catch (_) { return; }
+  if (r.cast.length)
+    $("#cast").innerHTML = r.cast.map(c => `<div class="person">
+        <img src="${c.portraits[0] ? fileUrl(c.portraits[0]) : ""}" alt="">
+        <div><b>Character ${c.character_id}</b><span class="muted">${fmt(c.screen_time_s)} on screen · ${c.shots} shots</span>
+        <div class="muted small">${esc(c.cast_id)}</div></div></div>`).join("");
+
+  const by = {}; r.outfits.forEach(o => (by[o.character_id] = by[o.character_id] || []).push(o));
+  if (r.outfits.length) {
+    $("#count").textContent = `${r.outfits.length} outfits`;
+    $("#outfits").innerHTML = Object.keys(by).sort((a, b) => a - b).map(ch =>
+      `<h3>Character ${ch} <span class="muted small">· ${by[ch].length} outfits</span></h3>` +
+      by[ch].map(o => `<div class="outfit">
+          <a href="${fileUrl(o.image)}" target="_blank"><img loading="lazy" src="${fileUrl(o.image)}" alt=""></a>
+          <div><div class="meta"><span class="ts">${esc(o.timestamp)}</span>
+            <span class="muted small">${o.appearances} appearance${o.appearances === 1 ? "" : "s"}</span></div>
+            ${o.status === "ok" ? `<div>${esc(o.description)}</div><div class="tags">${garmentTags(o)}</div>`
+                                : `<div class="bad">${esc(o.status)}${o.error ? ": " + esc(o.error) : ""}</div>`}
+            ${jewelleryLine(o)}
+          </div></div>`).join("") + personExtras(r, ch)).join("");
+  }
+  if (r.outfits.some(o => o.status === "ok"))
+    $("#dl").innerHTML = `<a href="${fileUrl("out/outfits.json")}" download>outfits.json</a>
+                          <a href="${fileUrl("out/outfits.csv")}" download>outfits.csv</a>` +
+      ((r.objects || []).length ? `<a href="${fileUrl("out/objects.csv")}" download>objects.csv</a>` : "") +
+      (r.complete ? "" : `<span class="muted small">some outfits pending — press Resume</span>`);
+
+  const c = await api(`/api/runs/${key}/candidates`).catch(() => []);
+  const chosen = new Set(r.cast.map(x => x.cast_id));
+  $("#cands").innerHTML = c.map(x => `<label class="person">
+      <input type="checkbox" value="${esc(x.cast_id)}" ${chosen.has(x.cast_id) ? "checked" : ""}>
+      <img src="${x.portraits[0] ? fileUrl(x.portraits[0]) : ""}" alt="">
+      <div><b>${esc(x.cast_id)}</b><span class="muted small">${fmt(x.screen_time_s)} · ${x.shots} shots</span></div></label>`).join("");
+}
+
+async function start(castIds) {
+  $("#err").textContent = "";
+  try {
+    const body = {video: $("#video").value, local_only: $("#local").checked};
+    if (castIds) body.cast_ids = castIds;
+    const r = await api("/api/runs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    key = r.key; resetStages(); listen();
+  } catch (e) { $("#err").textContent = e.message; }
+}
+
+$("#run").onclick = () => start();
+$("#video").onchange = attach;
+$("#recast").onclick = () => {
+  const ids = [...document.querySelectorAll("#cands input:checked")].map(i => i.value);
+  if (!ids.length || ids.length > 3) { $("#err").textContent = "Choose 1 to 3 people."; return; }
+  start(ids);
+};
+$("#file").onchange = () => {
+  const f = $("#file").files[0]; if (!f) return;
+  const x = new XMLHttpRequest();
+  x.open("PUT", "/api/upload?name=" + encodeURIComponent(f.name));
+  x.upload.onprogress = e => { $("#up").textContent = `Uploading ${f.name}: ${(100 * e.loaded / e.total).toFixed(0)}%`; };
+  x.onload = async () => {
+    if (x.status !== 200) { $("#err").textContent = "Upload failed: " + x.responseText; return; }
+    $("#up").textContent = `Uploaded ${f.name}. Starting…`;
+    await loadVideos(f.name); start();
+  };
+  x.send(f);
+};
+loadVideos();
+</script>
+</body>
+</html>
